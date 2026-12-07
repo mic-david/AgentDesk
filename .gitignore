@@ -17,6 +17,7 @@ backend/release*/
 tools/setup/
 mcp-config.local.json
 release-manifest.json
+/AgentDesk.exe
 **/bootstrap.token
 **/pool.json
 acceptance/*

@@ -159,11 +159,17 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 var result = new { args, workingDirectory = Environment.CurrentDirectory,
     root = Environment.GetEnvironmentVariable("DOTNET_ROOT"), x64 = Environment.GetEnvironmentVariable("DOTNET_ROOT_X64"),
     lookup = Environment.GetEnvironmentVariable("DOTNET_MULTILEVEL_LOOKUP"), framework = RuntimeEnvironment.GetRuntimeDirectory() };
 File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "probe.json"), JsonSerializer.Serialize(result));
-if (args.Length == 3 && args[1] == "--probe-exit") Environment.Exit(int.Parse(args[2]));''')
+if (args.Length == 3 && args[1] == "--probe-exit") Environment.Exit(int.Parse(args[2]));
+if (args.Length == 2 && args[1] == "--probe-fail") {
+ Console.Write(new string('x', 50000));
+ Console.Error.Write(new string('y', 50000));
+ Console.Error.WriteLine("\\nSTARTUP_FAILURE_\\u4e2d\\u6587"); Environment.Exit(1);
+}''')
             destination = root / "release/launcher"
             build_env = dict(os.environ, DOTNET_CLI_HOME=str(temp / "cli"), DOTNET_CLI_TELEMETRY_OPTOUT="1",
                              DOTNET_SKIP_FIRST_TIME_EXPERIENCE="1", DOTNET_NOLOGO="1",
@@ -189,6 +195,42 @@ if (args.Length == 3 && args[1] == "--probe-exit") Environment.Exit(int.Parse(ar
                 self.assertEqual(run.returncode, status)
             self.check_seat_agent_process_options(root, destination, temp, patch)
             self.assertFalse((root / "runtime").exists())
+            self.check_startup_failure_capture(root, temp)
+
+
+    def check_startup_failure_capture(self, root, temp):
+        # Invoke the non-UI launcher boundary directly. An error must drain large
+        # output, preserve UTF-8 details and create a log even before Broker startup.
+        source = put(temp, "StartupFailureHarness.cs", '''
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+class StartupFailureHarness {
+ static int Main(string[] args) {
+  string root = args[0];
+  var assembly = Assembly.LoadFile(Path.Combine(root, "AgentDesk.exe"));
+  var run = assembly.GetType("Program", true).GetMethod("RunLauncher", BindingFlags.NonPublic | BindingFlags.Static);
+  var start = new ProcessStartInfo(Path.Combine(root, "release", "launcher", "AgentDesk.Launcher.exe"), "--upgrade --probe-fail");
+  start.UseShellExecute = false; start.CreateNoWindow = true; start.WorkingDirectory = root;
+  start.EnvironmentVariables["DOTNET_ROOT"] = Path.Combine(root, ".runtime");
+  start.EnvironmentVariables["DOTNET_ROOT_X64"] = Path.Combine(root, ".runtime");
+  object[] call = { start, root, null };
+  int result = (int)run.Invoke(null, call);
+  string detail = (string)call[2];
+  string logfile = Path.Combine(root, "runtime", "launcher.log");
+  if (result != 1 || !File.Exists(logfile)) return 81;
+  if (!detail.Contains("STARTUP_FAILURE_中文") || !detail.Contains("launcher.log")) return 82;
+  string saved = File.ReadAllText(logfile, System.Text.Encoding.UTF8);
+  if (!saved.Contains("STARTUP_FAILURE_中文") || saved.Length > 34000) return 83;
+  return 0;
+ }
+}'''.encode("utf-8"))
+        target = temp / "StartupFailureHarness.exe"
+        compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        subprocess.run([compiler, "/nologo", "/codepage:65001", "/target:exe", "/platform:x64", "/out:" + str(target),
+                        source], check=True, timeout=20)
+        subprocess.run([target, root], cwd=temp, check=True, timeout=20)
 
     def check_seat_agent_process_options(self, root, launcher_fixture, temp, patch):
         # Only the process-options factory is invoked. The packaged executable under

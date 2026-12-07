@@ -326,3 +326,53 @@ static void TestNativeUpdate()
         Console.WriteLine("PASS native update files: absent stage, manifest confinement, payload integrity, locked pair, backups, repeat, partial recovery");
     } finally { workspace.Delete(true); }
 }
+
+
+// Cross-directory reopening uses a live process witness and its original ledger.
+{
+    var work = Directory.CreateTempSubdirectory("agentdesk-running-instance-");
+    try
+    {
+        string root = Path.Combine(work.FullName, "original install");
+        string image = Path.Combine(root, "release", "broker-v09", "AgentDesk.Broker.exe");
+        string launcher = Path.Combine(root, "release", "launcher", "AgentDesk.Launcher.exe");
+        string key = Path.Combine(root, "runtime", "pool", "bootstrap.token");
+        string record = Path.Combine(root, "runtime", "launcher.json");
+        foreach (string file in new[] { image, launcher, Path.ChangeExtension(launcher, ".dll"),
+            Path.Combine(root, "release", "launcher", "AgentDesk.Launcher.runtimeconfig.json"), key })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, file == key ? new string('A', 64) : "fixture");
+        }
+        var born = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        var valid = new JsonObject { ["pid"] = 7823, ["startedUtc"] = born,
+            ["executable"] = image, ["url"] = "http://127.0.0.1:18231" };
+        void Store(JsonObject value) => File.WriteAllText(record, value.ToJsonString());
+        Store(valid);
+        var result = RunningInstanceDiscovery.Resolve(image, 7823, born, "http://127.0.0.1:18231");
+        Check(result.Root == root && result.Launcher == launcher, "Existing instance must retain its original root and launcher.");
+        string originalKey = File.ReadAllText(key);
+        foreach (var change in new Action<JsonObject>[] {
+            o => o["pid"] = 7824,
+            o => o["startedUtc"] = born.AddSeconds(1),
+            o => o["executable"] = launcher,
+            o => o["url"] = "http://127.0.0.1:18232"
+        })
+        {
+            var modified = valid.DeepClone().AsObject(); change(modified); Store(modified);
+            bool rejected = false;
+            try { RunningInstanceDiscovery.Resolve(image, 7823, born, "http://127.0.0.1:18231"); }
+            catch (IOException) { rejected = true; }
+            Check(rejected && File.ReadAllText(record) == modified.ToJsonString(), "Unmatched instance registration must be preserved and rejected.");
+            Check(File.ReadAllText(key) == originalKey, "Reopening must never rewrite credentials.");
+        }
+        Store(valid);
+        File.Delete(launcher);
+        bool missingRejected = false;
+        try { RunningInstanceDiscovery.Resolve(image, 7823, born, "http://127.0.0.1:18231"); }
+        catch (IOException) { missingRejected = true; }
+        Check(missingRejected, "A missing original launcher must not create a new pool.");
+        Console.WriteLine("PASS existing-instance original directory, PID, birth, binary, origin, credential preservation and missing launcher");
+    }
+    finally { work.Delete(true); }
+}
