@@ -95,7 +95,7 @@ function rememberedSession() {
 const state = {
   snapshot: null, online: false, authRequired: false, connectionError: '', operationError: '', token: rememberedSession(),
   integration: null, integrationRequest: 0, shutdownConfirmation: 0, tab: 'active', selection: null, view: null, busy: false, pendingSeat: null, panicPending: false, panicGoal: false, drag: null, resize: null,
-  layout: loadLayout(), poll: 0, sequence: 0, failures: 0, toastTimer: 0
+  compatibilityExpanded: false, layout: loadLayout(), poll: 0, sequence: 0, failures: 0, toastTimer: 0
 };
 
 function storeLayout() {
@@ -732,12 +732,21 @@ function renderCompatibility() {
   const status = compatibilityStatus(c);
   const gated = c?.allocationGated === true;
   const configurationBlocked = status === 'configuration_blocked' || status === 'drift_detected';
+  const summary = id('compatibilitySummary');
+  const compact = experimental && status === 'passed' && c.allocationGated === false;
+  if (!compact) state.compatibilityExpanded = false;
+  if (summary) {
+    summary.hidden = !compact;
+    summary.textContent = `本机已验证 · ${Number.isSafeInteger(c?.verifiedSeatCount) ? c.verifiedSeatCount : 0} 席`;
+    summary.title = '实验配置：会话身份、在线状态和画面自测已通过；点击查看详情。';
+    summary.setAttribute('aria-expanded', String(compact && state.compatibilityExpanded));
+  }
   if (!experimental && !gated && !configurationBlocked) {
     node.hidden = true;
     swapMarkup(node, '');
     return;
   }
-  node.hidden = false;
+  node.hidden = compact && !state.compatibilityExpanded;
   const passed = status === 'passed' && !gated;
   const failed = configurationBlocked || status === 'failed';
   node.className = `compatibility-banner${passed ? ' passed' : failed ? ' failed' : ''}`;
@@ -767,6 +776,7 @@ function renderCompatibility() {
       ${failureMarkup}
     </div>
     <div class="compatibility-actions">
+      ${compact ? control('compat-toggle', '', 'up', '收起详情', '') : ''}
       ${control('compat-selftest', '', 'check', passed ? '重新运行自测' : '运行本机自测', selfTestReason, passed || configurationBlocked ? '' : 'primary')}
       ${control('compat-export', '', 'down', '导出诊断报告', lock)}
       ${control('compat-prompt', '', 'copy', '复制适配提示词', lock)}
@@ -1295,6 +1305,14 @@ function activate(action, key) {
   if (action === 'reset-layout') {
     state.layout = {order:[], sizes:Object.create(null)};
     storeLayout(); renderWall(); syncFrames(); return;
+  }
+  if (action === 'compat-toggle') {
+    const c = state.snapshot?.compatibility;
+    if (c?.mode === 'experimental' && compatibilityStatus(c) === 'passed' && c.allocationGated === false) {
+      state.compatibilityExpanded = !state.compatibilityExpanded;
+      renderCompatibility();
+    }
+    return;
   }
   if (action === 'panic') {setPanic(); return;}
   if (locked()) return;

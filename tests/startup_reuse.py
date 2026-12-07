@@ -32,6 +32,19 @@ def run(output):
                 file = target / ".runtime" / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(runtime / name, file)
+        # Simulate the legacy page that kept showing a four-dot logo even when
+        # the user opened a new portable download. The Broker stays alive.
+        legacy_page = b"<html><head></head><body>legacy-four-dots</body></html>"
+        (old / "release/broker-v09/wwwroot/index.html").write_bytes(legacy_page)
+        (old / "VERSION").write_text("0.0.0", encoding="ascii")
+        version = (output / "VERSION").read_text(encoding="ascii").strip()
+        ui_names = ["index.html", "monitor.js", "monitor.css", "frames.js", "frames.css", "agentdesk-symbol.png", "favicon.ico"]
+        ui_files = []
+        for name in ui_names:
+            relative = "release/broker-v09/wwwroot/" + name
+            data = (fresh / relative).read_bytes()
+            ui_files.append({"path":relative,"size":len(data),"sha256":hashlib.sha256(data).hexdigest()})
+        (fresh / "release-manifest.json").write_text(json.dumps({"version":version,"files":ui_files}),encoding="utf-8")
         seats = old / "zero-seats.json"
         seats.write_text("[]", encoding="utf-8")
         with socket.socket() as sock:
@@ -55,6 +68,17 @@ def run(output):
             original_pool = pool.read_bytes() if pool.exists() else None
             opened = launch(fresh)
             assert opened.returncode == 0, opened.stderr.decode("utf-8", errors="replace")
+            client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with client.open(origin + "/", timeout=3) as response:
+                page = response.read().decode("utf-8")
+            assert "legacy-four-dots" not in page
+            assert f'agentdesk-ui-release" content="{version}"' in page
+            import re
+            asset = re.search(r'src="(/ui-[a-f0-9]+/agentdesk-symbol.png)"',page).group(1)
+            with client.open(origin + asset, timeout=3) as response:
+                assert response.read() == (fresh / "release/broker-v09/wwwroot/agentdesk-symbol.png").read_bytes()
+            backups = list((old / "runtime").glob("monitor-backup-*.html"))
+            assert len(backups) == 1 and backups[0].read_bytes() == legacy_page
             assert key.strip() not in opened.stdout + opened.stderr
             assert record.read_bytes() == registration
             assert not (fresh / "runtime/pool/bootstrap.token").exists()
@@ -68,6 +92,7 @@ def run(output):
             reopened = launch(fresh, gui=True)
             assert reopened.returncode == 0, reopened.stderr.decode("utf-8", errors="replace")
             assert record.read_bytes() == registration
+            assert len(list((old / "runtime").glob("monitor-backup-*.html"))) == 1
             forged = dict(peer, startedUtc="2000-01-01T00:00:00Z")
             record.write_text(json.dumps(forged), encoding="utf-8")
             try:
@@ -79,7 +104,7 @@ def run(output):
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(origin + "/api/health", timeout=3) as response:
                 assert json.load(response)["ok"] is True
             verify_fixture(peer, old / "release/broker-v09/AgentDesk.Broker.exe", origin)
-            print("PASS new-directory CLI and GUI reopen original account instance; PID/ledger preserved, no credential migration, forged registration rejected")
+            print("PASS new-directory CLI and GUI refresh legacy monitor with new logo and versioned assets; PID/ledger preserved, original HTML backed up, no credential migration, forged registration rejected")
         finally:
             if peer:
                 verify_fixture(peer, old / "release/broker-v09/AgentDesk.Broker.exe", origin, stop=True)

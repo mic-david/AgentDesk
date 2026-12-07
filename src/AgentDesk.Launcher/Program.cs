@@ -216,6 +216,31 @@ internal static class Program
         }
         if (string.Equals(Path.GetFullPath(existing.Root), Path.GetFullPath(requestedRoot), StringComparison.OrdinalIgnoreCase) || !StillBound())
             throw new IOException("已有实例的启动登记或本机授权不可用，请从原程序目录恢复打开。");
+        if (File.Exists(Path.Combine(requestedRoot, "release-manifest.json")))
+        {
+            using var check = new HttpClient(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect=false })
+                { BaseAddress = new Uri(origin), Timeout = TimeSpan.FromSeconds(3), MaxResponseContentBufferSize = 65536 };
+            using var reply = await check.GetAsync("/api/health");
+            reply.EnsureSuccessStatusCode();
+            using var health = JsonDocument.Parse(await reply.Content.ReadAsStringAsync());
+            var info = health.RootElement;
+            if (!info.TryGetProperty("version", out var protocol) || protocol.GetInt32() != 9 ||
+                !info.TryGetProperty("capabilities", out var capabilities) ||
+                !capabilities.EnumerateArray().Any(c => c.GetString() == "experimentalSelfTest") ||
+                !MatchesBrokerArguments(process, existingImage, options.Port, Path.Combine(existing.Root, "runtime", "pool"),
+                    Path.Combine(Path.GetDirectoryName(existingImage)!, "wwwroot")))
+                throw new IOException("当前后台或页面目录无法核实为兼容版本，已保留原工位与界面。请先从原目录打开。" );
+            try
+            {
+                if (MonitorUpdate.Apply(requestedRoot, existing.Root, existingImage, StillBound))
+                    Console.WriteLine("已更新监控室界面和 Logo，原后台与工位保持运行。" );
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
+                InvalidOperationException or System.Security.SecurityException or FormatException)
+            {
+                throw new IOException("监控室界面更新未完成；原后台与工位已保留。" + ex.Message, ex);
+            }
+        }
         var start = new ProcessStartInfo(existing.Launcher)
         {
             UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
@@ -360,7 +385,7 @@ internal static class Program
     private static extern IntPtr CommandLineToArgvW(string commandLine,out int count);
     [DllImport("kernel32.dll")]
     private static extern IntPtr LocalFree(IntPtr memory);
-    private static bool MatchesBrokerArguments(Process process,string expectedExe,int port,string statePath)
+    private static bool MatchesBrokerArguments(Process process,string expectedExe,int port,string statePath,string? webRoot=null)
     {
         // Restricted Windows tokens may not list TCP owners. Query only the already authenticated
         // process handle for its own launch arguments, including this pool's exact exclusive state directory.
@@ -386,7 +411,8 @@ internal static class Program
             }
             return string.Equals(args[0],expectedExe,StringComparison.OrdinalIgnoreCase) &&
                 SingleOption("--port")==port.ToString(CultureInfo.InvariantCulture) &&
-                string.Equals(SingleOption("--state"),statePath,StringComparison.OrdinalIgnoreCase);
+                string.Equals(SingleOption("--state"),statePath,StringComparison.OrdinalIgnoreCase) &&
+                (webRoot == null || string.Equals(SingleOption("--wwwroot"),webRoot,StringComparison.OrdinalIgnoreCase));
         }
         finally { if(argv!=IntPtr.Zero) LocalFree(argv);Marshal.FreeHGlobal(buffer); }
     }

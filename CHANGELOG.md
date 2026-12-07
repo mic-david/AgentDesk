@@ -1,3 +1,16 @@
+# AgentDesk v0.10.0-rc.3
+
+Monitoring-room refresh / 监控室更新
+
+- Opening a new portable release can refresh an already running compatible v9 monitoring room, including the new Logo, without restarting the Broker or workstation controllers. The existing account, task pool and credentials stay in their original directory.
+- The launcher verifies the existing process identity, protocol, capabilities, serving directory and new public-asset manifest. It stages assets at unique URLs, backs up the original HTML and atomically switches the entry page. Repeated launches preserve the current UI; an older release cannot downgrade it.
+- A verified experimental configuration shows a compact “本机已验证 · N 席” header button. Click it to expand the experimental status, exact coverage, diagnostics and recovery controls. Pending verification, drift and failures always show the full banner. The backend compatibility checks remain active.
+- 新版启动时同步更新旧监控室页面和 Logo，已有工位保持运行。通过验证后顶部提示收起为小标记；验证异常自动展开。
+
+Download **AgentDesk-v0.10.0-rc.3-win-x64.zip**, extract the complete archive and run `AgentDesk.exe`. This release updates public monitoring-room files on a verified compatible running instance; it does not replace a running Broker executable or reinstall the Windows backend. The original page backup is stored under the original directory's `runtime/monitor-backup-*.html`.
+
+---
+
 # AgentDesk v0.10.0-rc.2
 
 Startup reliability update / 启动可靠性修复

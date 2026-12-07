@@ -148,3 +148,31 @@ test('a non-experimental drift status offers recovery even without a drift flag'
   await ui.click('compat-selftest','');
   assert.deepEqual(ui.posts,[]);
 });
+
+test('verified host collapses into a header status; details toggle and failures always expand', async () => {
+  const ui = await monitor();
+  ui.snapshot.compatibility = {mode:'experimental', selfTestStatus:'passed', allocationGated:false,
+    verifiedSeatCount:2, requiredSeatCount:2, canOpenSetup:true};
+  await ui.poll();
+  const banner = ui.node('compatibilityBanner'), summary = ui.node('compatibilitySummary');
+  assert.equal(banner.hidden,true);
+  assert.equal(summary.hidden,false);
+  assert.equal(summary.textContent,'本机已验证 · 2 席');
+  assert.match(summary.title,/实验配置/);
+  assert.equal(summary.getAttribute('aria-expanded'),'false');
+  await ui.click('compat-toggle','');
+  assert.equal(banner.hidden,false);
+  assert.equal(summary.getAttribute('aria-expanded'),'true');
+  assert.match(banner.innerHTML,/实验模式/);
+  await ui.poll();
+  assert.equal(banner.hidden,false,'polling keeps explicitly opened details');
+  await ui.click('compat-toggle','');
+  assert.equal(banner.hidden,true);
+  ui.snapshot.compatibility = {...ui.snapshot.compatibility, selfTestStatus:'failed', allocationGated:true, failureReason:'fixture failure'};
+  await ui.poll();
+  assert.equal(banner.hidden,false);
+  assert.equal(summary.hidden,true);
+  assert.match(banner.innerHTML,/fixture failure/);
+  await ui.click('compat-toggle','');
+  assert.equal(banner.hidden,false,'stale collapse controls cannot hide a failure');
+});

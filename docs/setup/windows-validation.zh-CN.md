@@ -37,6 +37,6 @@
 
 ## GitHub 发布
 
-手动运行 **Windows build and release** 可先取得并验收 Actions 工件。经项目维护者确认后，推送与当前版本匹配的标签 `v0.10.0-rc.2`。通过 Windows 构建、测试与打包后，发布任务再核验 SHA-256，创建 GitHub prerelease，上传源码 ZIP、便携 ZIP 和两个校验文件。若发布上传中断，查看 GitHub 上是否留下草稿及已上传资产，再决定如何完成该发布。
+手动运行 **Windows build and release** 可先取得并验收 Actions 工件。经项目维护者确认后，推送与当前版本匹配的标签 `v0.10.0-rc.3`。通过 Windows 构建、测试与打包后，发布任务再核验 SHA-256，创建 GitHub prerelease，上传源码 ZIP、便携 ZIP 和两个校验文件。若发布上传中断，查看 GitHub 上是否留下草稿及已上传资产，再决定如何完成该发布。
 
 发布说明公开构建结果、实机覆盖范围与尚待验收项。保留原始诊断、快照、运行目录、凭据和截图于受控位置。
