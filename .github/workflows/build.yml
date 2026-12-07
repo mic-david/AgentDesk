@@ -6,6 +6,11 @@ on:
     tags: ['v0.10.0-rc.1']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the versioned prerelease after all checks pass
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -91,7 +96,7 @@ jobs:
             dist/${{ env.RELEASE_BASENAME }}-win-x64.zip.sha256
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.event_name == 'workflow_dispatch' && inputs.publish)
     needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -112,12 +117,20 @@ jobs:
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_EVENT: ${{ github.event_name }}
         run: |
-          test "$RELEASE_BASENAME" = "AgentDesk-$GITHUB_REF_NAME"
+          tag="v$(tr -d '\r\n' < ../VERSION)"
+          test "$RELEASE_BASENAME" = "AgentDesk-$tag"
+          if [ "$RELEASE_EVENT" = push ]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+            tag_args=(--verify-tag)
+          else
+            tag_args=(--target "$GITHUB_SHA")
+          fi
           source_zip="$RELEASE_BASENAME-source.zip"
           portable_zip="$RELEASE_BASENAME-win-x64.zip"
           sha256sum --check --strict "$source_zip.sha256" "$portable_zip.sha256"
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$tag" \
             "$source_zip" "$source_zip.sha256" "$portable_zip" "$portable_zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "AgentDesk $GITHUB_REF_NAME" --notes-file ../CHANGELOG.md
+            --repo "$GITHUB_REPOSITORY" "${tag_args[@]}" --prerelease \
+            --title "AgentDesk $tag" --notes-file ../CHANGELOG.md

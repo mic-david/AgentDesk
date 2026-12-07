@@ -73,6 +73,9 @@ def contents(root):
 
 
 def read_source(root, name):
+    # Windows runners may place their temporary root behind a junction.
+    # Resolve that trusted root before checking individual files for links.
+    root = root.resolve(strict=True)
     path = root / name
     if path.resolve(strict=True) != path or not path.is_file():
         raise ValueError(f"Expected a regular source file: {name}")
