@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "agentdesk": {
+      "type": "stdio",
+      "command": "C:\\桌面工具\\AgentDesk\\release\\mcp-v06\\AgentDesk.Mcp.exe",
+      "args": ["--stdio"],
+      "env": {
+        "AGENTDESK_BROKER_URL": "http://127.0.0.1:17900",
+        "AGENTDESK_BOOTSTRAP_FILE": "C:\\桌面工具\\AgentDesk\\runtime\\pool\\bootstrap.token",
+        "DOTNET_ROOT_X64": "C:\\桌面工具\\AgentDesk\\.runtime",
+        "DOTNET_ROOT": "C:\\桌面工具\\AgentDesk\\.runtime"
+      }
+    }
+  }
+}

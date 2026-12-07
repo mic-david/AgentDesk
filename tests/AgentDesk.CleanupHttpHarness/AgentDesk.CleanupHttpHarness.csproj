@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/AgentDesk.Setup/ExperimentalReceipt.cs" Link="Broker/ExperimentalReceipt.cs" />
+    <ProjectReference Include="../../src/AgentDesk.Core/AgentDesk.Core.csproj" />
+    <Compile Include="../../src/AgentDesk.Broker/*.cs" Exclude="../../src/AgentDesk.Broker/ControllerBackend.cs;../../src/AgentDesk.Broker/OperatorDesktop.cs;../../src/AgentDesk.Broker/TextInputHostVerifier.cs" Link="Broker/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/agent-prompt.zh-CN.txt" LogicalName="AgentDesk.AgentPrompt.zh-CN.txt" WithCulture="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <title>AgentDesk · 监控室</title>
+  <link rel="stylesheet" href="/monitor.css">
+  <link rel="stylesheet" href="/frames.css">
+  <script defer src="/frames.js"></script>
+  <script defer src="/monitor.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-brand">
+      <img class="brand-symbol" src="/agentdesk-symbol.png" width="32" height="32" alt="" aria-hidden="true">
+      <strong>AgentDesk</strong><span class="header-divider"></span><h1>监控室</h1>
+    </div>
+    <div class="header-actions">
+      <button id="connectButton" data-action="connect" data-icon="plug" aria-expanded="false" aria-controls="integrationPanel">Agent 接入</button>
+      <span class="header-divider"></span>
+      <button id="panicButton" data-action="panic" disabled>暂停 Agent 输入</button>
+    </div>
+  </header>
+  <main>
+    <div id="connectionAlert" class="connection-alert" role="status" hidden></div>
+    <section id="compatibilityBanner" class="compatibility-banner" role="status" hidden></section>
+    <section id="integrationPanel" class="integration-panel panel" aria-labelledby="integrationHeading" hidden>
+      <div class="panel-heading"><h2 id="integrationHeading">Agent 接入</h2><button class="icon-button" data-action="close-connect" data-icon="x" aria-label="收起接入面板"></button></div>
+      <div id="integrationBody" class="integration-body"></div>
+    </section>
+    <section class="workspace-summary" aria-label="任务概况">
+      <div>
+        <strong><span id="activeCount">—</span> / <span id="capacityCount">—</span> 工位占用</strong>
+        <span class="summary-separator">·</span><span><b id="runningCount">—</b> 执行中</span>
+        <span><b id="waitingCount">—</b> 待处理</span><span><b id="queuedCount">—</b> 排队</span>
+      </div>
+      <p>任务由外部 Agent 发起，完成后自动归还工位。</p>
+    </section>
+    <div class="wall-toolbar">
+      <h2 id="wallHeading" tabindex="-1">工位画面 <small>拖动标题排序，拖动右下角调整预览大小</small></h2>
+      <button class="text-button" data-action="reset-layout" data-icon="layout">重置布局</button>
+    </div>
+    <div class="selection-instruction" id="selectionInstruction" role="status" hidden></div>
+    <section class="wall" id="wall" aria-label="工位画面"><div class="empty wall-empty">正在连接工位池…</div></section>
+    <section class="lower">
+      <aside class="panel pool-panel">
+        <div class="panel-heading"><h2>工位池</h2><span class="subtle">自动分配</span></div>
+        <div class="panel-body">
+          <div class="setting-row"><span>最大工位数</span>
+            <div class="stepper">
+              <button aria-label="减少最大工位数" data-action="decrease" disabled>−</button>
+              <b id="maxLabel">—</b>
+              <button aria-label="增加最大工位数" data-action="increase" disabled>＋</button>
+            </div>
+          </div>
+          <div id="poolSummary"></div><div class="pool-divider"></div>
+          <button class="pool-allocation" id="allocateButton" data-action="allocation" disabled>暂停分配</button>
+          <p class="helper">暂停分配后，新请求继续排队。<br>正在运行的任务保留工位。</p>
+        </div>
+      </aside>
+      <section class="panel task-panel">
+        <div class="panel-heading"><h2>任务管理</h2><span class="subtle">来自外部 Agent</span></div>
+        <div class="tabs" id="taskTabs" role="group" aria-label="任务状态"></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>任务</th><th>来源</th><th>工位</th><th>状态</th><th class="align-right">操作</th></tr></thead>
+          <tbody id="tasks"></tbody>
+        </table></div>
+        <details class="activity"><summary>最近活动</summary><div id="events"></div></details>
+      </section>
+      <aside class="panel queue-panel">
+        <div class="panel-heading"><h2>等待队列 <span class="count-badge" id="queueCount">—</span></h2><span class="subtle" id="queueState"></span></div>
+        <div id="queue"></div><p class="helper queue-caption">点击插队，再选择上方工位。也支持拖入工位。</p>
+      </aside>
+    </section>
+    <footer><span id="notice">正在连接调度服务…</span><span>AgentDesk</span></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="modal-head"><h2 id="dialogTitle"></h2><button class="icon-button close-button" data-action="close" data-icon="x" aria-label="关闭窗口"></button></div>
+    <p id="dialogError" class="dialog-error" role="alert" hidden></p>
+    <div class="modal-body" id="dialogBody"></div>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <noscript>请启用 JavaScript 以连接调度服务和查看工位画面。</noscript>
+</body>
+</html>

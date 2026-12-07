@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AssemblyName>AgentDesk.InputFixture</AssemblyName></PropertyGroup>
+  <ItemGroup><Compile Include="..\InputFixture\Program.cs" Link="Program.cs" /></ItemGroup>
+</Project>

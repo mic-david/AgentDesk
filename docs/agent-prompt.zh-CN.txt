@@ -1,0 +1,9 @@
+请用 AgentDesk 的独立 Windows 工位完成下面的任务。
+
+任务：【填写目标、输入和验收条件】
+
+1. 确认当前 AI 客户端已接入本机 AgentDesk 的 stdio MCP，并能调用 desk_acquire 和读取 MCP 截图。工具没出现时，先请我在同一 Windows 账户运行 AgentDesk，在监控台「Agent 接入」复制当前客户端的 MCP 配置，添加到客户端并重新加载。若客户端无法加载本机 stdio MCP，请告诉我并暂停这项桌面任务。全过程只在 AgentDesk 为本任务分配的工位上操作，主桌面留给我使用。
+2. 用 desk_acquire 传入 title 和本任务唯一的 requestKey，可选填 agentName。同一次申请结果不确定时，在同一连接内复用原 key 和参数。Broker 负责选择或唤醒工位。记录 taskId。排队或启动时，用 desk_wait 传 taskId 和 timeoutMs（每次最多 30000），结合 desk_task_status 返回的 startupState、nextAction、queuePosition 判断进度。等待超时后继续查状态，保留原申请。
+3. Windows 要求登录时，请提醒我直接在本机原生 Windows 窗口输入凭据，然后继续用 desk_wait。所有 Windows 密码只由我在本机输入，勿通过聊天、MCP 或输入工具处理。启动失败先说明 startup.message，等原因修复且 startup.canRetry 允许，再以 taskId 和最新 leaseGeneration 调用 desk_retry_startup。仅在 nextAction=request_windows_unlock 且 startup.canRequestUnlock 允许时传 requestUnlock:true 请求原生窗口。在 nextAction=verify_assigned_desktop 且 canCheckAssignedDesktop 允许时，用相同参数做一次就绪复核。
+4. 等状态为 running 且 nextAction=desk_observe 后先截图。用 desk_capabilities 查当前工位动作及参数。通过 desk_act 传 taskId、leaseGeneration、action 和 args。鼠标输入使用截图原始像素和同一张图返回的 displayGeneration。可按能力使用 mouse_click、mouse_drag、keyboard_type、keyboard_press、keyboard_hotkey、app_launch。画面改变或操作结果不确定时，先重新截图再决定下一步。
+5. 人工接管、暂停、等待批准或 Windows 登录期间停止输入，等状态恢复并重新截图后再继续。只使用自己的 taskId。验收结果后用 desk_complete 传 taskId 和最新 leaseGeneration 请求归还。明确放弃时用 desk_cancel 传相同字段。查看返回状态，若仍在清理或需要人工处理，请告诉我并保留现场。

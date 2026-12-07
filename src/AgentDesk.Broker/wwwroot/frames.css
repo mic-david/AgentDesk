@@ -1,0 +1,55 @@
+[data-screen] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #f6f6f6;
+}
+
+[data-screen] > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-screen] .frame-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: #777;
+  font-size: 11px;
+}
+
+[data-screen] .frame-pointer {
+  position: absolute;
+  width: 12px;
+  height: 18px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+
+[data-screen] .frame-pointer::before,
+[data-screen] .frame-pointer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 67%, 59% 67%, 81% 91%, 58% 100%, 37% 72%, 12% 94%);
+}
+
+[data-screen] .frame-pointer::after {
+  inset: 2px;
+  background: #222;
+}
+
+[data-screen] .mini-label { z-index: 1; }
+[data-screen] [hidden] { display: none; }

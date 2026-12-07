@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "termsrvHash": "78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7",
+  "verifiedTermsrvHashes": [
+    "78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7"
+  ],
+  "componentVersion": "TermWrap v0.7",
+  "experimentalOptInSupported": true,
+  "source": "https://github.com/llccd/TermWrap/releases/tag/v0.7",
+  "supportedArchitecture": "x64",
+  "validationScope": "Historical verified Windows build fingerprint plus explicit experimental opt-in with post-reboot local verification for other x64 Windows client builds",
+  "files": [
+    {
+      "path": "x64/TermWrap.dll",
+      "sha256": "0D213D44A0FE0E6D174D81D7D986C29D306466F460E429B1B946D994F562A2D4"
+    },
+    {
+      "path": "x64/Zydis.dll",
+      "sha256": "AFBDBAF38B8F2789731AB83700B1F4F0095056C3F073288CFE773A103DDBDF81"
+    }
+  ]
+}

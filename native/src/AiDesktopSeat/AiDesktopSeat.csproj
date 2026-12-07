@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>MultiSessionSeatHost</AssemblyName>
+    <FileVersion>9.0.0.0</FileVersion>
+    <InformationalVersion>agentdesk-pool-v09</InformationalVersion>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>../../../assets/brand/agentdesk.ico</ApplicationIcon>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AiDesktopSeat.Core\AiDesktopSeat.Core.csproj" />
+  </ItemGroup>
+</Project>

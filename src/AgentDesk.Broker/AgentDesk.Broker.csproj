@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../AgentDesk.Setup/ExperimentalReceipt.cs" Link="ExperimentalReceipt.cs" />
+    <ProjectReference Include="../AgentDesk.Core/AgentDesk.Core.csproj" />
+    <Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../docs/agent-prompt.zh-CN.txt" LogicalName="AgentDesk.AgentPrompt.zh-CN.txt" WithCulture="false" />
+    <EmbeddedResource Include="../../docs/setup/local-adaptation-prompt.zh-CN.txt" LogicalName="AgentDesk.LocalAdaptationPrompt.zh-CN.txt" WithCulture="false" />
+  </ItemGroup>
+</Project>

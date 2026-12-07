@@ -1,0 +1,4 @@
+* text=auto
+vendor/termwrap/Backend.ps1 -text
+vendor/termwrap/backend-manifest.json -text
+vendor/termwrap/x64/*.dll -text

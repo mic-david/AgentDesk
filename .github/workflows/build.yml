@@ -1,0 +1,123 @@
+name: Windows build and release
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v0.10.0-rc.1']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_BASENAME: AgentDesk-v0.10.0-rc.1
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set an isolated .NET installation directory
+        shell: pwsh
+        run: '"DOTNET_INSTALL_DIR=$env:RUNNER_TEMP/agentdesk-dotnet" >> $env:GITHUB_ENV'
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Create and verify the source distribution
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $archive = "dist/${env:RELEASE_BASENAME}-source.zip"
+          python -B tests/test_source_package.py
+          python -B Package.py
+          python -B Package.py --verify $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/agentdesk-source"
+
+      - name: Build and run tests from the extracted source distribution
+        shell: pwsh
+        run: '& "$env:RUNNER_TEMP/agentdesk-source/AgentDesk/scripts/Build-Release.ps1"'
+
+      - name: Package and verify the Windows x64 portable distribution
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $archive = Join-Path $PWD "dist/${env:RELEASE_BASENAME}-win-x64.zip"
+          Push-Location -LiteralPath "$env:RUNNER_TEMP/agentdesk-source/AgentDesk"
+          try {
+            python -B scripts/PortablePackage.py --runtime-root "$env:DOTNET_INSTALL_DIR" --output $archive
+            python -B scripts/PortablePackage.py --verify $archive
+          } finally {
+            Pop-Location
+          }
+          foreach ($kind in 'source', 'win-x64') {
+            $zip = "dist/${env:RELEASE_BASENAME}-$kind.zip"
+            $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            $expected = "$digest  $(Split-Path -Leaf $zip)"
+            if ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -cne $expected) {
+              throw "SHA-256 sidecar mismatch for $zip"
+            }
+          }
+
+      - name: Upload verified archives and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.RELEASE_BASENAME }}
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/${{ env.RELEASE_BASENAME }}-source.zip
+            dist/${{ env.RELEASE_BASENAME }}-source.zip.sha256
+            dist/${{ env.RELEASE_BASENAME }}-win-x64.zip
+            dist/${{ env.RELEASE_BASENAME }}-win-x64.zip.sha256
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.RELEASE_BASENAME }}
+          path: release-assets
+
+      - name: Verify assets and publish the prerelease
+        shell: bash
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$RELEASE_BASENAME" = "AgentDesk-$GITHUB_REF_NAME"
+          source_zip="$RELEASE_BASENAME-source.zip"
+          portable_zip="$RELEASE_BASENAME-win-x64.zip"
+          sha256sum --check --strict "$source_zip.sha256" "$portable_zip.sha256"
+          gh release create "$GITHUB_REF_NAME" \
+            "$source_zip" "$source_zip.sha256" "$portable_zip" "$portable_zip.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "AgentDesk $GITHUB_REF_NAME" --notes-file ../CHANGELOG.md

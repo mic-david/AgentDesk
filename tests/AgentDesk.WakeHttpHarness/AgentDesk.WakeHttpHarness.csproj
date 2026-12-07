@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/AgentDesk.Core/AgentDesk.Core.csproj" />
+    <Compile Include="../../src/AgentDesk.Broker/TaskWakeCommand.cs" Link="TaskWakeCommand.cs" />
+    <Compile Include="../../src/AgentDesk.Broker/Bootstrap.cs" Link="Bootstrap.cs" />
+  </ItemGroup>
+</Project>
