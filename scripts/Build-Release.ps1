@@ -58,6 +58,7 @@ try {
         Invoke-Checked python @('-B','native/tests/TestPublishedHost.py',$native,'--expect-protocol','6','--expect-operator')
         Invoke-Checked python @('-B','tests/broker_http.py',$broker)
         Invoke-Checked python @('-B','tests/launcher_current.py',$OutputRoot)
+        Invoke-Checked python @('-B','tests/startup_reuse.py',$OutputRoot)
         Invoke-Checked python @('-B','tests/agent_integration.py',$broker,$mcp)
         Invoke-Checked python @('-B','tests/broker_http.py','tests/AgentDesk.CleanupHttpHarness/bin/Release/net8.0/AgentDesk.CleanupHttpHarness.dll')
         Invoke-Checked python @('-B','src/AgentDesk.Mcp/tests/smoke.py',$mcp,'--broker',$broker)

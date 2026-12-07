@@ -37,6 +37,9 @@ internal static class Program
             using var http = new HttpClient(new SocketsHttpHandler { UseProxy=false, AllowAutoRedirect=false, UseCookies=false })
                 { BaseAddress = new Uri(origin), Timeout = TimeSpan.FromSeconds(3), MaxResponseContentBufferSize=2*1024*1024 };
             bool healthy=await Healthy(http);
+            if (healthy && !File.Exists(keyFile) && options.Seats == null && !options.Test && !options.ShowOnboarding &&
+                !options.NoProvision && !args.Any(a => a.Equals("--root", StringComparison.OrdinalIgnoreCase)))
+                return await OpenRunningInstance(options, root, origin);
             bool? restoreAllocation=null;
             if(!options.NoProvision && (!healthy || options.ShowOnboarding))
             {
@@ -137,6 +140,108 @@ internal static class Program
             Console.Error.WriteLine("启动失败："+e.Message);
             return 1;
         }
+    }
+
+    private static int? ListenerPid(int port)
+    {
+        int size = 0;
+        byte[]? table = null;
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            uint status = GetExtendedTcpTable(table, ref size, false, 2, 3, 0);
+            if (status == 122 && size is >= 4 and <= 16777216) { table = new byte[size]; continue; }
+            if (status != 0 || table == null || size < 4 || size > table.Length) return null;
+            int count = BinaryPrimitives.ReadInt32LittleEndian(table);
+            if (count < 0 || count > (size - 4) / 24) return null;
+            int? found = null;
+            for (int i = 0; i < count; i++)
+            {
+                var row = table.AsSpan(4 + i * 24, 24);
+                if (BinaryPrimitives.ReadUInt32BigEndian(row[4..]) != 0x7f000001 ||
+                    BinaryPrimitives.ReadUInt16BigEndian(row[8..]) != port) continue;
+                int pid = BinaryPrimitives.ReadInt32LittleEndian(row[20..]);
+                if (pid <= 0 || found.HasValue && found != pid) return null;
+                found = pid;
+            }
+            return found;
+        }
+        return null;
+    }
+
+    private static async Task<int> OpenRunningInstance(Options options, string requestedRoot, string origin)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new IOException("已有 AgentDesk 正在运行，请从原程序目录打开。");
+        int? listenerPid = ListenerPid(options.Port);
+        Process[] candidates = listenerPid.HasValue ? [Process.GetProcessById(listenerPid.Value)] : Process.GetProcessesByName("AgentDesk.Broker");
+        var matches = new List<(Process Process, RunningInstance Instance, string Image)>();
+        foreach (var candidate in candidates)
+        {
+            bool retained = false;
+            try
+            {
+                string image = candidate.MainModule?.FileName ?? throw new IOException();
+                var born = new DateTimeOffset(candidate.StartTime.ToUniversalTime());
+                if (!OpenProcessToken(candidate.Handle, 8, out var token)) throw new IOException();
+                using (token)
+                using (var owner = new WindowsIdentity(token.DangerousGetHandle()))
+                using (var current = WindowsIdentity.GetCurrent())
+                    if (owner.User == null || current.User == null || !owner.User.Equals(current.User)) throw new IOException();
+                var instance = RunningInstanceDiscovery.Resolve(image, candidate.Id, born, origin);
+                string expectedState = Path.Combine(instance.Root, "runtime", "pool");
+                bool? listener = OwnsListener(candidate.Id, options.Port);
+                if (candidate.HasExited || listener == false || listener == null && !MatchesBrokerArguments(candidate, image, options.Port, expectedState))
+                    continue;
+                matches.Add((candidate, instance, image));
+                retained = true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or
+                ArgumentException or System.ComponentModel.Win32Exception or JsonException or System.Security.SecurityException) { }
+            finally { if (!retained) candidate.Dispose(); }
+        }
+        if (matches.Count != 1)
+        {
+            foreach (var candidate in matches) candidate.Process.Dispose();
+            throw new IOException("已有 AgentDesk 正在运行，但无法将端口、账号、进程和原目录登记唯一对应。请从原程序目录打开；没有关闭任何进程。");
+        }
+        using var process = matches[0].Process;
+        var existing = matches[0].Instance;
+        string existingImage = matches[0].Image;
+        bool StillBound()
+        {
+            if (process.HasExited) return false;
+            bool? listener = OwnsListener(process.Id, options.Port);
+            return listener == true || listener == null && MatchesBrokerArguments(process, existingImage, options.Port,
+                Path.Combine(existing.Root, "runtime", "pool"));
+        }
+        if (string.Equals(Path.GetFullPath(existing.Root), Path.GetFullPath(requestedRoot), StringComparison.OrdinalIgnoreCase) || !StillBound())
+            throw new IOException("已有实例的启动登记或本机授权不可用，请从原程序目录恢复打开。");
+        var start = new ProcessStartInfo(existing.Launcher)
+        {
+            UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
+            WorkingDirectory = existing.Root, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+        start.ArgumentList.Add("--port");
+        start.ArgumentList.Add(options.Port.ToString(CultureInfo.InvariantCulture));
+        if (options.NoBrowser) start.ArgumentList.Add("--no-browser");
+        if (File.Exists(Path.Combine(existing.PrivateRuntime, "dotnet.exe")))
+        {
+            start.Environment["DOTNET_ROOT"] = existing.PrivateRuntime;
+            start.Environment["DOTNET_ROOT_X64"] = existing.PrivateRuntime;
+            start.Environment["DOTNET_MULTILEVEL_LOOKUP"] = "0";
+        }
+        // Revalidate the pinned process just before opening its original launcher.
+        if (!StillBound())
+            throw new IOException("已有实例已退出，请重新打开 AgentDesk。");
+        using var opener = Process.Start(start) ?? throw new IOException("无法打开已有实例的监控室。");
+        var output = Forward(opener.StandardOutput, Console.Out);
+        var error = Forward(opener.StandardError, Console.Error);
+        await opener.WaitForExitAsync();
+        await Task.WhenAll(output, error);
+        if (opener.ExitCode == 0)
+            Console.WriteLine("已打开正在运行的 AgentDesk，保留原目录、任务及所有工位：" + existing.Root);
+        return opener.ExitCode;
     }
 
     private static async Task<bool> Healthy(HttpClient http)

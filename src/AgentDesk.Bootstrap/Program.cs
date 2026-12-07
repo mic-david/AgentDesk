@@ -111,6 +111,65 @@ internal static class Program
         command.Append('\\', slashes * 2).Append('"');
     }
 
+    private static System.Threading.Tasks.Task<string> DrainTailAsync(StreamReader source)
+    {
+        return System.Threading.Tasks.Task.Run(delegate
+        {
+            var tail = new StringBuilder();
+            var buffer = new char[2048];
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                tail.Append(buffer, 0, read);
+                if (tail.Length > 16384) tail.Remove(0, tail.Length - 16384);
+            }
+            return tail.ToString();
+        });
+    }
+
+    private static string FailureDetails(string root, string detail, int status)
+    {
+        string log = null;
+        try
+        {
+            var directory = Path.Combine(root, "runtime");
+            Directory.CreateDirectory(directory);
+            log = Path.Combine(directory, "launcher.log");
+            File.WriteAllText(log, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture) +
+                " startup exit=" + status.ToString(CultureInfo.InvariantCulture) + "\n" + detail,
+                new UTF8Encoding(false));
+        }
+        catch (IOException) { log = null; }
+        catch (UnauthorizedAccessException) { log = null; }
+        string excerpt = detail.Trim();
+        if (excerpt.Length > 1400) excerpt = excerpt.Substring(excerpt.Length - 1400);
+        if (excerpt.Length == 0) excerpt = "启动器未返回具体错误。";
+        return "AgentDesk 启动未完成（退出代码 " + status + "）。\n\n" + excerpt +
+            (log != null ? "\n\n完整启动日志：" + log : "\n\n当前目录无法保存启动日志，请解压到可写目录重试。");
+    }
+
+    // Drain both streams concurrently: the GUI parent must retain startup failures
+    // without blocking a verbose helper or inheriting pipes into the detached Broker.
+    private static int RunLauncher(ProcessStartInfo start, string root, out string failure)
+    {
+        start.RedirectStandardOutput = true;
+        start.RedirectStandardError = true;
+        start.StandardOutputEncoding = new UTF8Encoding(false);
+        start.StandardErrorEncoding = new UTF8Encoding(false);
+        using (Process process = Process.Start(start))
+        {
+            var output = DrainTailAsync(process.StandardOutput);
+            var error = DrainTailAsync(process.StandardError);
+            process.WaitForExit();
+            System.Threading.Tasks.Task.WaitAll(output, error);
+            int status = process.ExitCode;
+            failure = "";
+            if (status != 0 && status != 4 && status != 5)
+                failure = FailureDetails(root, (output.Result + "\n" + error.Result).Trim(), status);
+            return status;
+        }
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -139,21 +198,15 @@ internal static class Program
             start.EnvironmentVariables["DOTNET_ROOT_X64"] = runtime;
             start.EnvironmentVariables["DOTNET_ROOT"] = runtime;
             start.EnvironmentVariables["DOTNET_MULTILEVEL_LOOKUP"] = "0";
-            using (Process process = Process.Start(start))
-            {
-                process.WaitForExit();
-                // Setup already showed the restart or configuration/cancellation message.
-                if (process.ExitCode == 4 || process.ExitCode == 5)
-                    return process.ExitCode;
-                if (process.ExitCode != 0)
-                    return Fail("AgentDesk 启动失败（退出代码 " + process.ExitCode +
-                        "）。请确认压缩包已完整解压到可写目录。服务启动详情见 runtime\\broker.log（如已生成）。", process.ExitCode);
-            }
+            string failure;
+            int result = RunLauncher(start, root, out failure);
+            if (result == 4 || result == 5) return result;
+            if (result != 0) return Fail(failure, result);
             return 0;
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            return Fail("Windows 无法启动 AgentDesk。请确认使用 x64 Windows，且当前账户可以读取并运行解压目录中的程序。", 1);
+            return Fail(FailureDetails(AppDomain.CurrentDomain.BaseDirectory, error.Message, 1), 1);
         }
     }
 }

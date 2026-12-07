@@ -96,7 +96,7 @@ internal static class FirstRun
         using var process = Process.Start(start) ?? throw new IOException("无法检查首次配置环境。");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException)
         {
@@ -104,8 +104,13 @@ internal static class FirstRun
             throw new IOException("首次环境检查超时，未更改系统。");
         }
         string text = await stdout;
-        _ = await stderr;
-        if (process.ExitCode != 0 || text.Length > 65536) throw new IOException("首次环境检查失败，请保留完整发行目录。");
-        return JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 12 });
+        string error = (await stderr).Trim();
+        string component = Path.GetFileName(executable);
+        if (process.ExitCode != 0)
+            throw new IOException($"首次环境检查失败：{component}，退出代码 {process.ExitCode}。" +
+                (error.Length > 0 ? " " + error[..Math.Min(error.Length, 1000)] : " 请保留完整发行目录。"));
+        if (text.Length > 65536) throw new IOException($"环境检查返回内容过大：{component}。");
+        try { return JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 12 }); }
+        catch (JsonException ex) { throw new IOException($"环境检查没有返回有效 JSON：{component}。", ex); }
     }
 }

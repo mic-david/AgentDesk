@@ -23,7 +23,7 @@ FILES = {
     "tools/diagnostics/Collect-Compatibility.ps1", "tools/diagnostics/Collect-Compatibility.cmd",
     "native/rdp-connect.json",
     "acceptance/FixtureBuild/FixtureBuild.csproj", "acceptance/InputFixture/Program.cs",
-    "tests/broker_http.py", "tests/test_source_package.py", "tests/launcher_current.py",
+    "tests/broker_http.py", "tests/test_source_package.py", "tests/launcher_current.py", "tests/startup_reuse.py",
     "mcp-config.claude.json.example", "mcp-config.codex.toml.example", "mcp-config.stdio.json.example",
     "mcp-config.vscode.json.example",
     "vendor/termwrap/Backend.ps1", "vendor/termwrap/backend-manifest.json",

@@ -2,6 +2,8 @@
 
 Windows x64 release candidate · Windows x64 候选版
 
+- Startup fix: a fresh download can reopen an authenticated same-account instance in its original directory without stopping the Broker, changing the pool or copying credentials. Startup errors now retain their actual details in the GUI and `runtime/launcher.log`, including failures before Broker logging starts.
+
 - Exits cleanly with an error when another Broker already claims the requested workstation controllers, avoiding an unhandled startup exception and delayed Windows crash reporting.
 - Adds an explicit experimental setup path for eligible Windows x64 client builds outside the historical verified profile. After a restart the monitor verifies simultaneous independent sessions and frames for the configured capacity before opening task allocation. It continues to show the experimental status.
 - Detects changes to the Windows service DLL fingerprint and pauses new task allocation until compatibility is verified again. Restores from the original configuration snapshot even when the install payload or historical build match is unavailable.
