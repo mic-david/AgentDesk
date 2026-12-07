@@ -26,7 +26,7 @@ Connect an MCP-compatible client, submit a task, and let AgentDesk assign an ava
 
 ## Current release and downloads
 
-The current version is **v0.10.0-rc.1**. Get the Windows portable archive and SHA-256 sidecars from [Releases](https://github.com/mic-david/AgentDesk/releases) after the Windows build and regression checks pass. The source ZIP is for inspection, modification, and building; it is not a runnable installation.
+The current version is **v0.10.0-rc.2**. Get the Windows portable archive and SHA-256 sidecars from [Releases](https://github.com/mic-david/AgentDesk/releases) after the Windows build and regression checks pass. The source ZIP is for inspection, modification, and building; it is not a runnable installation.
 
 This candidate retains **.NET 8**, which Microsoft stopped supporting on November 10, 2026. Be aware of this runtime limitation when using the candidate. See [Microsoft .NET 8 support status](https://dotnet.microsoft.com/en-us/download/dotnet/8.0).
 

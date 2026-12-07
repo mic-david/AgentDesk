@@ -1,8 +1,20 @@
+# AgentDesk v0.10.0-rc.2
+
+Startup reliability update / 启动可靠性修复
+
+- Fixes exit code 1 with no `broker.log` when a newly extracted portable copy finds an existing AgentDesk instance. Normal startup verifies the instance's Windows identity, process and original registration, then opens its monitoring room. Existing workstations stay running; credentials and pool state are not copied between directories.
+- Shows the actual startup failure in the error dialog and saves it in `runtime/launcher.log`, including errors before the Broker starts. Large UTF-8 process output is drained without blocking startup.
+- Explicit automation roots and test invocations retain their original scope and reject instances from other directories.
+- Windows CI passed both the startup-fix branch and PR: source export, full build/regressions, startup reuse, HTTP/MCP integration, monitoring-room tests, and portable archive verification. The release workflow repeats those checks before publication.
+- 修复重新下载、解压后因旧实例仍在运行而启动失败的问题；正常启动会核验并打开原监控室，保留已有工位。启动失败时显示具体原因，并写入 `runtime/launcher.log`。
+
+Download **AgentDesk-v0.10.0-rc.2-win-x64.zip** for the complete application. Extract the entire archive to a writable directory and run `AgentDesk.exe`. The source ZIP is for developers. This update covers startup reliability; Windows session-backend compatibility and the live Restore/Windows Update acceptance limits below still apply.
+
+---
+
 # AgentDesk v0.10.0-rc.1
 
 Windows x64 release candidate · Windows x64 候选版
-
-- Startup fix: a fresh download can reopen an authenticated same-account instance in its original directory without stopping the Broker, changing the pool or copying credentials. Startup errors now retain their actual details in the GUI and `runtime/launcher.log`, including failures before Broker logging starts.
 
 - Exits cleanly with an error when another Broker already claims the requested workstation controllers, avoiding an unhandled startup exception and delayed Windows crash reporting.
 - Adds an explicit experimental setup path for eligible Windows x64 client builds outside the historical verified profile. After a restart the monitor verifies simultaneous independent sessions and frames for the configured capacity before opening task allocation. It continues to show the experimental status.

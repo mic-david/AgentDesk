@@ -3,7 +3,7 @@ name: Windows build and release
 on:
   push:
     branches: ['**']
-    tags: ['v0.10.0-rc.1']
+    tags: ['v0.10.0-rc.2']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_BASENAME: AgentDesk-v0.10.0-rc.1
+  RELEASE_BASENAME: AgentDesk-v0.10.0-rc.2
 
 jobs:
   windows:

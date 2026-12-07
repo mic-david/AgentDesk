@@ -26,7 +26,7 @@ AgentDesk 在你的电脑上为 AI Agent 分配独立的 Windows 桌面会话。
 
 ## 当前版本与下载
 
-当前版本为 **v0.10.0-rc.1**。请从 [Releases](https://github.com/mic-david/AgentDesk/releases) 获取通过 Windows 构建与回归的便携包和 SHA-256 校验文件。源码 ZIP 用于阅读、修改和构建，不能直接运行。
+当前版本为 **v0.10.0-rc.2**。请从 [Releases](https://github.com/mic-david/AgentDesk/releases) 获取通过 Windows 构建与回归的便携包和 SHA-256 校验文件。源码 ZIP 用于阅读、修改和构建，不能直接运行。
 
 本候选版沿用 **.NET 8**。Microsoft 已于 2026 年 11 月 10 日结束其支持；使用此候选版时应知晓这一运行时限制。详见 [Microsoft .NET 8 支持状态](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)。
 
