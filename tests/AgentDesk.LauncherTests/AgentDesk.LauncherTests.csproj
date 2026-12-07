@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/AgentDesk.Launcher/MonitorUpdate.cs" Link="MonitorUpdate.cs" />
     <Compile Include="../../src/AgentDesk.Launcher/RunningInstance.cs" Link="RunningInstance.cs" />
     <Compile Include="../../src/AgentDesk.Launcher/FirstRun.cs" Link="FirstRun.cs" />
     <Compile Include="../../src/AgentDesk.Launcher/UpgradeGuard.cs" Link="UpgradeGuard.cs" />

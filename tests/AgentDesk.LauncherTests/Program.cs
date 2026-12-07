@@ -376,3 +376,59 @@ static void TestNativeUpdate()
     }
     finally { work.Delete(true); }
 }
+
+// An authenticated legacy instance receives public UI files without a restart.
+{
+    var work = Directory.CreateTempSubdirectory("agentdesk-monitor-update-");
+    try
+    {
+        string package = Path.Combine(work.FullName, "new"), old = Path.Combine(work.FullName, "original");
+        string source = Path.Combine(package, "release", "broker-v09", "wwwroot");
+        string image = Path.Combine(old, "release", "broker-v09", "AgentDesk.Broker.exe");
+        string target = Path.Combine(Path.GetDirectoryName(image)!, "wwwroot");
+        Directory.CreateDirectory(source); Directory.CreateDirectory(target); Directory.CreateDirectory(Path.Combine(old, "runtime", "pool"));
+        File.WriteAllText(Path.Combine(old, "VERSION"), "0.10.0-rc.2");
+        File.WriteAllText(Path.Combine(old, "runtime", "pool", "bootstrap.token"), "private-fixture-key");
+        File.WriteAllText(Path.Combine(old, "runtime", "pool", "pool.json"), "retained-pool");
+        File.WriteAllText(image, "retained-broker");
+        string index = Path.Combine(target, "index.html");
+        File.WriteAllText(index, "old-monitor");
+        foreach (string name in MonitorUpdate.Assets)
+            File.WriteAllText(Path.Combine(source, name), name == "index.html"
+                ? "<head><link href=\"/monitor.css\"><script src=\"/monitor.js\"></script></head><img src=\"/agentdesk-symbol.png\">"
+                : "public-new-" + name);
+        void Manifest(string version) => File.WriteAllText(Path.Combine(package, "release-manifest.json"), JsonSerializer.Serialize(new {
+            version, files = MonitorUpdate.Assets.Select(name => new { path = "release/broker-v09/wwwroot/" + name,
+                size = new FileInfo(Path.Combine(source,name)).Length,
+                sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(source,name)))) })
+        }));
+        void Reject(Func<bool> witness)
+        {
+            bool rejected = false;
+            try { MonitorUpdate.Apply(package, old, image, witness); } catch (IOException) { rejected = true; }
+            Check(rejected && File.ReadAllText(index) == "old-monitor", "Failed refresh changed the active monitor.");
+        }
+        Manifest("0.10.0-rc.3");
+        File.AppendAllText(Path.Combine(source,"monitor.js"), "tampered");
+        Reject(() => true);
+        Manifest("0.10.0-rc.3");
+        Reject(() => false);
+        int checks = 0;
+        Reject(() => ++checks == 1);
+        using (var locked = new FileStream(index, FileMode.Open, FileAccess.Read, FileShare.Read)) Reject(() => true);
+        Check(MonitorUpdate.Apply(package, old, image, () => true), "Monitor refresh was not applied.");
+        string current = File.ReadAllText(index);
+        Check(current.Contains("agentdesk-ui-release\" content=\"0.10.0-rc.3"), "Active UI release was not stamped.");
+        Check(current.Contains("/ui-") && !current.Contains("src=\"/monitor.js\""), "Assets must have new URLs before the index switches.");
+        var backups = Directory.GetFiles(Path.Combine(old,"runtime"), "monitor-backup-*.html");
+        Check(backups.Length == 1 && File.ReadAllText(backups[0]) == "old-monitor", "Original monitor backup is missing.");
+        Check(!MonitorUpdate.Apply(package, old, image, () => true) && File.ReadAllText(index) == current, "Repeated update must be idempotent.");
+        Manifest("0.10.0-rc.2");
+        Check(!MonitorUpdate.Apply(package, old, image, () => true), "An older package must not downgrade the active UI.");
+        Check(File.ReadAllText(image) == "retained-broker" &&
+              File.ReadAllText(Path.Combine(old,"runtime","pool","bootstrap.token")) == "private-fixture-key" &&
+              File.ReadAllText(Path.Combine(old,"runtime","pool","pool.json")) == "retained-pool", "Public UI refresh changed application state.");
+        Console.WriteLine("PASS monitor refresh: manifest tampering, lost binding, locked index, staged URLs, atomic activation, original backup, repeat, no downgrade, retained state");
+    }
+    finally { work.Delete(true); }
+}

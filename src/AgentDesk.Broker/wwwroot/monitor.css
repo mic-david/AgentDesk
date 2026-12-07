@@ -1438,3 +1438,14 @@ dialog::backdrop {
     gap:10px;
   }
 }
+
+/* A verified experimental host keeps a discoverable status in the header. */
+.compatibility-summary {
+  color: #35543c;
+  background: #f7fbf8;
+  border-color: #d8e4da;
+  font-size: 11px;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.compatibility-summary[aria-expanded="true"] {background: #edf4ee;}
