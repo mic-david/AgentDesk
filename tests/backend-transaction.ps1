@@ -79,7 +79,11 @@ $base = Join-Path $temp ('agentdesk-backend-' + [guid]::NewGuid().ToString('N'))
 $stateFile = Join-Path $base 'state.json'
 $wrapper = Join-Path $base 'TermWrap.dll'
 $target = Join-Path $base 'System32\termsrv.dll'
-$originalDll = Join-Path '%TEMP%' ((Split-Path $base -Leaf) + '\System32\termsrv.dll')
+# Framework GetTempPath can choose TMP while TEMP names a different runner directory.
+# Use a private process variable so ExpandString tests describe this exact fixture.
+$fixtureRootVariable = 'AGENTDESK_TRANSACTION_FIXTURE_ROOT'
+$previousFixtureRoot = [Environment]::GetEnvironmentVariable($fixtureRootVariable, 'Process')
+$originalDll = Join-Path ('%' + $fixtureRootVariable + '%') 'System32\termsrv.dll'
 $serviceKey = 'Fixture\Services\TermService\Parameters'
 $serverKey = 'Fixture\Control\Terminal Server'
 $policyKey = 'Fixture\Policies\Terminal Services'
@@ -88,6 +92,7 @@ $fixtureSecurity.SetSecurityDescriptorSddlForm($backendDirectorySddl)
 $null=[IO.Directory]::CreateDirectory($base,$fixtureSecurity)
 
 try {
+    [Environment]::SetEnvironmentVariable($fixtureRootVariable, $base, 'Process')
     $snapshot = New-Snapshot 'ExpandString'
     Save-State $snapshot
     $saved = Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -653,6 +658,7 @@ try {
     Assert-Equal $rebooted.Invoke($null, [object[]]@($null, $written, $observed)) $false 'Framework helper keeps recovery pending without WMI data'
     Write-Host 'Backend transaction and Framework preflight checks pass in isolated fixtures.'
 } finally {
+    [Environment]::SetEnvironmentVariable($fixtureRootVariable, $previousFixtureRoot, 'Process')
     $resolved = [IO.Path]::GetFullPath($base)
     if ([IO.Directory]::GetParent($resolved).FullName -ne $temp -or
         [IO.Path]::GetFileName($resolved) -notmatch '^agentdesk-backend-[a-f0-9]{32}$') {
